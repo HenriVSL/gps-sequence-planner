@@ -1,0 +1,6 @@
+# user data & large downloads
+data/
+tools/pmtiles
+tools/pmtiles.exe
+__pycache__/
+*.pyc

@@ -1,0 +1,133 @@
+{
+ "format": "waypoint-planner",
+ "version": 1,
+ "name": "Helsinki demo",
+ "nextNum": 10,
+ "waypoints": [
+  {
+   "id": "w1",
+   "num": 1,
+   "name": "Kauppatori",
+   "desc": "Market Square, ferry piers",
+   "sym": "Flag, Blue",
+   "lat": 60.1675,
+   "lon": 24.9526
+  },
+  {
+   "id": "w2",
+   "num": 2,
+   "name": "Uspenski",
+   "desc": "Uspenski Cathedral steps",
+   "sym": "Scenic Area",
+   "lat": 60.16845,
+   "lon": 24.9599
+  },
+  {
+   "id": "w3",
+   "num": 3,
+   "name": "Tervasaari",
+   "desc": "Island park, good view of the harbour",
+   "sym": "Picnic Area",
+   "lat": 60.17455,
+   "lon": 24.966
+  },
+  {
+   "id": "w4",
+   "num": 4,
+   "name": "Hakaniemi",
+   "desc": "Market hall",
+   "sym": "Shopping Center",
+   "lat": 60.179,
+   "lon": 24.9508
+  },
+  {
+   "id": "w5",
+   "num": 5,
+   "name": "Toolonlahti",
+   "desc": "Bay path south end, near Finlandia Hall",
+   "sym": "Trail Head",
+   "lat": 60.1756,
+   "lon": 24.9353
+  },
+  {
+   "id": "w6",
+   "num": 6,
+   "name": "Sibelius",
+   "desc": "Sibelius Monument",
+   "sym": "Scenic Area",
+   "lat": 60.1821,
+   "lon": 24.9133
+  },
+  {
+   "id": "w7",
+   "num": 7,
+   "name": "Seurasaari",
+   "desc": "Bridge to the open-air museum",
+   "sym": "Bridge",
+   "lat": 60.1829,
+   "lon": 24.8895
+  },
+  {
+   "id": "w8",
+   "num": 8,
+   "name": "Kaivopuisto",
+   "desc": "Ursa observatory hill",
+   "sym": "Summit",
+   "lat": 60.1572,
+   "lon": 24.9551
+  },
+  {
+   "id": "w9",
+   "num": 9,
+   "name": "Cafe Ursula",
+   "desc": "Seaside cafe",
+   "sym": "Restaurant",
+   "lat": 60.1556,
+   "lon": 24.9557
+  }
+ ],
+ "sequences": [
+  {
+   "id": "s1",
+   "name": "City loop",
+   "color": "#e6194b",
+   "items": [
+    "w1",
+    "w2",
+    "w3",
+    "w4",
+    "w5",
+    "w1"
+   ],
+   "visible": true
+  },
+  {
+   "id": "s2",
+   "name": "West shore",
+   "color": "#4363d8",
+   "items": [
+    "w5",
+    "w6",
+    "w7"
+   ],
+   "visible": true
+  },
+  {
+   "id": "s3",
+   "name": "Seaside",
+   "color": "#3cb44b",
+   "items": [
+    "w1",
+    "w8",
+    "w9"
+   ],
+   "visible": true
+  }
+ ],
+ "view": {
+  "lat": 60.17,
+  "lon": 24.933,
+  "zoom": 13.3
+ },
+ "exportSettings": {}
+}

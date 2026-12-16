@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GPS Sequence Planner</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2C10 2 6 6.5 6 12c0 7.5 10 18 10 18s10-10.5 10-18c0-5.5-4-10-10-10z' fill='%23d9480f'/%3E%3Ccircle cx='16' cy='12' r='4' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="vendor/pmtiles/pmtiles.js"></script>
+  <script src="vendor/basemaps/basemaps.js"></script>
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand">📍 GPS Sequence Planner</div>
+    <label class="tb-group">Project
+      <select id="projectSelect" title="Open project"></select>
+    </label>
+    <div class="tb-group">
+      <button id="projNew" title="New project">New</button>
+      <button id="projRename" title="Rename project">Rename</button>
+      <button id="projDelete" title="Delete project" class="danger-text">Delete</button>
+    </div>
+    <label class="tb-group">Coordinates
+      <select id="coordFormat"></select>
+    </label>
+    <label class="tb-group">Map
+      <select id="baseSelect"></select>
+    </label>
+    <div class="tb-group">
+      <button id="undoBtn" title="Undo (Ctrl+Z)">↶</button>
+      <button id="redoBtn" title="Redo (Ctrl+Shift+Z)">↷</button>
+    </div>
+    <div id="saveState" class="save-state"></div>
+  </header>
+
+  <main id="main">
+    <aside id="sidebar">
+      <nav id="tabs">
+        <button data-tab="wps" class="active">Waypoints</button>
+        <button data-tab="seqs">Sequences</button>
+        <button data-tab="export">Export</button>
+        <button data-tab="import">Import</button>
+        <button data-tab="settings">Settings</button>
+      </nav>
+      <div id="panel"></div>
+    </aside>
+    <div id="mapwrap">
+      <div id="map"></div>
+      <div id="maptools">
+        <div class="modes">
+          <button data-mode="pan" class="active" title="Pan / select (Esc)">✋ Pan</button>
+          <button data-mode="add" title="Click map to add waypoints (A)">+ Add waypoint</button>
+          <button data-mode="seq" title="Click waypoints to append them to the active sequence (S)">⤳ Build sequence</button>
+        </div>
+        <input id="gotoInput" type="text" placeholder="Go to coordinate (any format) ⏎" spellcheck="false" autocomplete="off">
+      </div>
+      <div id="modeHint"></div>
+      <div id="statusbar"><span id="cursorPos"></span><span id="zoomInfo"></span></div>
+      <div id="nomap" hidden></div>
+    </div>
+  </main>
+  <div id="toast"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
