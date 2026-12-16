@@ -142,18 +142,96 @@ def config():
     return cfg
 
 
+PART_RE = re.compile(r"^(.+\.pmtiles)\.(\d{3})$")
+
+
+def pmtiles_expected_size(path):
+    """Total archive size according to a PMTiles v3 header (None if not PMTiles v3)."""
+    try:
+        with open(path, "rb") as f:
+            h = f.read(127)
+    except OSError:
+        return None
+    if len(h) < 127 or h[:7] != b"PMTiles" or h[7] != 3:
+        return None
+    v = [int.from_bytes(h[i:i + 8], "little") for i in range(8, 72, 8)]
+    # (offset, length) pairs: root dir, metadata, leaf dirs, tile data
+    return max(v[i] + v[i + 1] for i in range(0, 8, 2))
+
+
+_maps_cache = {"key": None, "at": 0.0, "value": ({}, [])}
+
+
+def map_sources():
+    """Cached for a few seconds (called for every map range request)."""
+    key = []
+    for folder in (MAPS, ROOT):
+        try:
+            key.append(os.stat(folder).st_mtime_ns)
+        except OSError:
+            key.append(None)
+    now = time.monotonic()
+    if _maps_cache["key"] != key or now - _maps_cache["at"] > 5:
+        _maps_cache.update(key=key, at=now, value=_scan_maps())
+    return _maps_cache["value"]
+
+
+def _scan_maps():
+    """{'finland.pmtiles': [(path, size), ...]} for every usable map in data/maps/.
+
+    A map is either one .pmtiles file, or release parts name.pmtiles.001, .002, ... which
+    are served as one file without joining them. Returns (maps, problems).
+    """
+    maps, problems, parts = {}, [], {}
+    # data/maps/ is the home for maps; files dropped next to server.py are found too.
+    for folder in (MAPS, ROOT):
+        if not os.path.isdir(folder):
+            continue
+        for fn in sorted(os.listdir(folder)):
+            p = os.path.join(folder, fn)
+            if not os.path.isfile(p):
+                continue
+            if fn.endswith(".pmtiles") and ".part" not in fn and fn not in maps:
+                maps[fn] = [(p, os.path.getsize(p))]
+            m = PART_RE.match(fn)
+            if m:
+                parts.setdefault(m.group(1), {}).setdefault(int(m.group(2)), p)
+    for base, nums in parts.items():
+        if base in maps:
+            continue  # a joined file wins
+        idx = sorted(nums)
+        if idx != list(range(1, len(idx) + 1)):
+            missing = sorted(set(range(1, max(idx) + 1)) - set(idx))
+            problems.append(f"{base}: missing part(s) " + ", ".join(f"{base}.{i:03d}" for i in missing))
+            continue
+        maps[base] = [(nums[i], os.path.getsize(nums[i])) for i in idx]
+    for name, segs in list(maps.items()):
+        have = sum(size for _, size in segs)
+        want = pmtiles_expected_size(segs[0][0])
+        if want is None:
+            problems.append(f"{name}: not a PMTiles v3 file")
+            del maps[name]
+        elif have < want:
+            hint = " (download every finland.pmtiles.NNN part of the release)" if len(segs) > 1 or PART_RE.match(os.path.basename(segs[0][0])) else " (download incomplete?)"
+            problems.append(f"{name}: incomplete, {have / 1e6:.0f} of {want / 1e6:.0f} MB{hint}")
+            del maps[name]
+    return maps, problems
+
+
 def list_maps():
+    maps, _ = map_sources()
     out = []
-    if os.path.isdir(MAPS):
-        for fn in sorted(os.listdir(MAPS)):
-            if fn.endswith(".pmtiles") and ".part" not in fn:
-                p = os.path.join(MAPS, fn)
-                out.append({
-                    "name": fn[: -len(".pmtiles")],
-                    "url": f"/maps/{urllib.parse.quote(fn)}",
-                    "size": os.path.getsize(p),
-                    "meta": read_json(p + ".json", {}),
-                })
+    for fn, segs in sorted(maps.items()):
+        base = fn[: -len(".pmtiles")]
+        folder = os.path.dirname(segs[0][0])
+        meta = read_json(os.path.join(folder, fn + ".json"), None) or read_json(os.path.join(folder, base + ".manifest.json"), {})
+        out.append({
+            "name": base,
+            "url": f"/maps/{urllib.parse.quote(fn)}",
+            "size": sum(size for _, size in segs),
+            "parts": len(segs),
+            "meta": {k: meta.get(k) for k in ("build", "maxzoom", "bbox") if k in meta},
+        })
     return out
 
 
@@ -352,16 +430,16 @@ class Handler(SimpleHTTPRequestHandler):
     def serve_map(self, name):
         if "/" in name or "\\" in name or not name.endswith(".pmtiles"):
             return self.error_json(404, "not found")
-        full = os.path.join(MAPS, name)
-        if not os.path.isfile(full):
+        segs = map_sources()[0].get(name)
+        if not segs:
             return self.error_json(404, "map not found")
-        size = os.path.getsize(full)
+        size = sum(n for _, n in segs)
         rng = self.headers.get("Range")
         start, end = 0, size - 1
         status = 200
         if rng:
             m = re.match(r"bytes=(\d*)-(\d*)$", rng.strip())
-            if not m:
+            if not m or m.groups() == ("", ""):
                 self.send_response(416)
                 self.send_header("Content-Range", f"bytes */{size}")
                 self.end_headers()
@@ -384,22 +462,31 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-cache")
-        st = os.stat(full)
-        self.send_header("ETag", f'"{int(st.st_mtime)}-{st.st_size}"')
+        stamp = "-".join(f"{int(os.path.getmtime(p))}.{n}" for p, n in segs)
+        self.send_header("ETag", f'"{stamp}"')
         if status == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.end_headers()
         if self.command == "HEAD":
             return
-        with open(full, "rb") as f:
-            f.seek(start)
-            remaining = length
-            while remaining > 0:
-                chunk = f.read(min(1 << 20, remaining))
-                if not chunk:
-                    break
-                self.wfile.write(chunk)
-                remaining -= len(chunk)
+        # Stream [start, end] across the parts as if they were one file.
+        pos, remaining = start, length
+        seg_start = 0
+        for path, n in segs:
+            seg_end = seg_start + n
+            if remaining > 0 and pos < seg_end:
+                with open(path, "rb") as f:
+                    f.seek(pos - seg_start)
+                    take = min(remaining, seg_end - pos)
+                    while take > 0:
+                        chunk = f.read(min(1 << 20, take))
+                        if not chunk:
+                            return
+                        self.wfile.write(chunk)
+                        take -= len(chunk)
+                        pos += len(chunk)
+                        remaining -= len(chunk)
+            seg_start = seg_end
 
     def serve_tile(self, rest):
         m = re.match(r"^([a-z0-9_]+)/(\d+)/(\d+)/(\d+)(?:\.\w+)?$", rest)
@@ -433,7 +520,8 @@ class Handler(SimpleHTTPRequestHandler):
                     "has_cache": os.path.isdir(cache_dir),
                 })
             return self.send_json({
-                "version": VERSION, "offline": OFFLINE, "maps": list_maps(), "layers": layers,
+                "version": VERSION, "offline": OFFLINE, "maps": list_maps(), "map_problems": map_sources()[1],
+                "maps_dir": MAPS, "layers": layers,
                 "mml_key_set": bool(cfg.get("mml_api_key")), "prefetch_cap": PREFETCH_CAP,
             })
 
@@ -555,11 +643,16 @@ def main():
     srv.verbose = args.verbose
     maps = list_maps()
     print(f"GPS Sequence Planner {VERSION}  ->  http://{args.host}:{args.port}/")
-    if maps:
-        for m in maps:
-            print(f"  offline map: {m['name']} ({m['size'] / 1e6:.0f} MB)")
-    else:
-        print("  NOTE: no offline map in data/maps/. Run:  python3 setup_offline.py map")
+    for m in maps:
+        parts = f", read from {m['parts']} parts" if m["parts"] > 1 else ""
+        where = os.path.dirname(map_sources()[0][m["name"] + ".pmtiles"][0][0])
+        print(f"  offline map: {m['name']} ({m['size'] / 1e6:.0f} MB{parts}) in {where}")
+    for problem in map_sources()[1]:
+        print(f"  WARNING: {problem}")
+    if not maps:
+        print(f"  NOTE: no offline map in {MAPS}")
+        print("        Put the release files (finland.pmtiles.001, .002, ...) there, or run:")
+        print("        python3 setup_offline.py map")
     if OFFLINE:
         print("  offline mode: online layers serve cached tiles only")
     if args.open:

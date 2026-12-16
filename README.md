@@ -41,6 +41,9 @@ about 2.2 GB, more than GitHub's 2 GiB limit per file, so it is published in par
 downloads them (resuming if interrupted), checks each part with SHA-256, and reassembles
 `data/maps/finland.pmtiles`.
 
+Without internet, you can also download those files manually: see
+[Installing on a computer without internet](#installing-on-a-computer-without-internet).
+
 The map covers Finland plus a ~20 km border margin: roads, paths, buildings, water, forests and
 place names down to zoom 15, sharp at any zoom. Map data © OpenStreetMap contributors (ODbL).
 
@@ -55,6 +58,49 @@ python3 setup_offline.py map --url https://example.org/maps/
 Every `.pmtiles` file in `data/maps/` appears in the Map list. The JavaScript libraries, fonts and
 map icons are already in the repository (`static/vendor`, `static/assets`);
 `setup_offline.py assets` re-downloads them if needed.
+
+### Installing on a computer without internet
+
+No setup step is needed. Copy the map files into the app's `data/maps/` folder and start the
+server. The offline computer only needs Python 3.9+ and a browser.
+
+**1. On any connected computer**, download:
+
+- **The app:** on the [repository page](https://github.com/HenriVSL/gps-sequence-planner), choose
+  *Code → Download ZIP*.
+- **The map:** from the [latest map release](https://github.com/HenriVSL/gps-sequence-planner/releases),
+  download **every** `finland.pmtiles.NNN` file (currently `.001` and `.002`), plus
+  `finland.manifest.json`.
+
+**2. On the offline computer**, unzip the app and put the map files here:
+
+```
+gps-sequence-planner/          <- the unzipped app folder
+  server.py
+  setup_offline.py
+  static/
+  data/                        <- create data/ and maps/ if they do not exist yet
+    maps/
+      finland.pmtiles.001      <- the downloaded map files
+      finland.pmtiles.002
+      finland.manifest.json
+```
+
+Don't join the parts: the server reads them as one map. Dropping them straight into the app
+folder, next to `server.py`, also works.
+
+**3. Start the app:**
+
+```
+python3 server.py --offline --open
+```
+
+The server should print a line like `offline map: finland (2153 MB, read from 2 parts)`. If a
+part is missing or incomplete, it says which one, and the app shows the same message.
+
+To check the files against their SHA-256 checksums, or to join them into a single
+`finland.pmtiles`, run `python3 setup_offline.py map --url <folder with the files>`. This works
+offline too.
 
 ### Building and publishing a new map (maintainers)
 

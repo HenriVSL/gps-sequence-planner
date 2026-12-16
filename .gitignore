@@ -4,3 +4,7 @@ tools/pmtiles
 tools/pmtiles.exe
 __pycache__/
 *.pyc
+# offline map files, wherever they are dropped
+*.pmtiles
+*.pmtiles.[0-9][0-9][0-9]
+/*.manifest.json

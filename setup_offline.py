@@ -266,19 +266,62 @@ def split_map(name, part_mib):
     return outdir, manifest
 
 
+def release_notes(name, man):
+    parts = "\n".join(f"         {p['file']}" for p in man["parts"])
+    build = (man.get("build") or "").replace(".pmtiles", "")
+    when = f"{build[:4]}-{build[4:6]}-{build[6:8]}" if build.isdigit() else "unknown date"
+    return f"""Offline vector map **{name}** for [GPS Sequence Planner](https://github.com/{DEFAULT_REPO}):
+OpenStreetMap data from {when}, zoom 0-{man.get('maxzoom')}, {man['size'] / 1e6:.0f} MB in {len(man['parts'])} part(s)
+(GitHub limits release files to 2 GiB).
+
+## Install with internet
+
+In the app folder run:
+
+```
+python3 setup_offline.py
+```
+
+It downloads these files, checks them and installs the map. Done.
+
+## Install without internet
+
+1. On a connected computer, download **all** `{name}.pmtiles.NNN` files below and `{name}.manifest.json`.
+   Get the app from the repository page (*Code → Download ZIP*).
+2. On the offline computer, put the files in the app's **`data/maps/`** folder. Create `data/` and `maps/` if needed:
+
+   ```
+   gps-sequence-planner/      <- the app folder (where server.py is)
+     server.py
+     data/
+       maps/
+{parts}
+         {name}.manifest.json
+   ```
+
+   Don't join the parts: the server reads them as one map. Putting them next to `server.py` also works.
+3. Start the app: `python3 server.py --offline --open`
+   The server should print `offline map: {name} ({man['size'] / 1e6:.0f} MB, read from {len(man['parts'])} parts)`.
+   If a part is missing, it tells you which one.
+
+Optional: `python3 setup_offline.py map --url <folder with the files>` verifies the SHA-256 checksums and
+joins the parts into one `{name}.pmtiles`. This also works offline.
+
+## Licence
+
+Map data © OpenStreetMap contributors, available under the Open Database License (ODbL 1.0):
+https://www.openstreetmap.org/copyright . Keep this attribution on screenshots and prints of the map.
+Vector tiles built with Protomaps (https://protomaps.com).
+"""
+
+
 def cmd_publish(args):
     outdir, man = split_map(args.name, args.part_size)
     files = [os.path.join(outdir, f"{args.name}.manifest.json")] + [os.path.join(outdir, p["file"]) for p in man["parts"]]
     build = (man["build"] or "custom").replace(".pmtiles", "")
     tag = f"map-{args.name}-{build}"
     title = f"Offline map: {args.name} (OpenStreetMap {build[:4]}-{build[4:6]}-{build[6:8]})" if build.isdigit() else f"Offline map: {args.name}"
-    notes = (
-        f"Offline vector map `{args.name}.pmtiles` ({man['size'] / 1e6:.0f} MB, zoom 0-{man['maxzoom']}), "
-        f"split into {len(man['parts'])} part(s).\n\n"
-        "Install: `python3 setup_offline.py map` (downloads, verifies SHA-256 and reassembles into data/maps/).\n\n"
-        "Map data © OpenStreetMap contributors, available under the Open Database License (ODbL 1.0): "
-        "https://www.openstreetmap.org/copyright . Vector tiles built by Protomaps (https://protomaps.com).\n"
-    )
+    notes = release_notes(args.name, man)
     if args.dry_run:
         log(f"publish: dry run, parts in {outdir}. To upload:")
         log("  gh release create " + tag + " --repo " + args.repo + " --title '" + title + "' " + " ".join(files))

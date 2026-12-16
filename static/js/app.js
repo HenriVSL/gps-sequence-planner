@@ -197,11 +197,14 @@ function applyBase(id) {
   const nomap = $('#nomap');
   if (!status.maps?.length) {
     nomap.hidden = !!sessionStorage.getItem('wpp:nomapClosed');
+    const problems = status.map_problems || [];
     nomap.replaceChildren(
-      h('b', {}, 'No offline map installed yet. '),
-      'Showing an online layer (viewed tiles are cached for offline use). To install the full offline map of Finland run once, with internet:',
-      h('div', { style: { margin: '6px 0' } }, h('code', {}, 'python3 setup_offline.py map')),
-      'then restart the server. ',
+      h('b', {}, problems.length ? 'The offline map could not be loaded. ' : 'No offline map installed yet. '),
+      problems.map((p) => h('div', { class: 'err' }, p)),
+      'Showing an online layer for now (viewed tiles are cached). To install the offline map, put the release files ',
+      h('code', {}, 'finland.pmtiles.001'), ', ', h('code', {}, '.002'), ' … into ',
+      h('div', { style: { margin: '6px 0' } }, h('code', {}, status.maps_dir || 'data/maps/')),
+      'or run ', h('code', {}, 'python3 setup_offline.py'), ', then restart the server. ',
       h('button', { class: 'small', onclick: () => { nomap.hidden = true; sessionStorage.setItem('wpp:nomapClosed', '1'); } }, 'Dismiss'),
     );
   } else nomap.hidden = true;
@@ -999,8 +1002,9 @@ function panelSettings() {
   out.push(h('div', { class: 'card sub' },
     h('b', {}, 'Offline maps (data/maps/)'),
     maps.length
-      ? maps.map((m) => h('div', { class: 'small' }, `${m.name} — ${(m.size / 1e6).toFixed(0)} MB`, m.meta?.build ? ` · OSM build ${m.meta.build.replace('.pmtiles', '')} · z0–${m.meta.maxzoom}` : ''))
-      : h('div', { class: 'small' }, 'None installed. Run ', h('code', {}, 'python3 setup_offline.py map'), ' once with internet, then restart the server.'),
+      ? maps.map((m) => h('div', { class: 'small' }, `${m.name} — ${(m.size / 1e6).toFixed(0)} MB${m.parts > 1 ? ` (${m.parts} parts)` : ''}`, m.meta?.build ? ` · OSM build ${m.meta.build.replace('.pmtiles', '')} · z0–${m.meta.maxzoom}` : ''))
+      : h('div', { class: 'small' }, 'None installed. Put the release files (finland.pmtiles.001, .002 …) into ', h('code', {}, status.maps_dir || 'data/maps/'), ' or run ', h('code', {}, 'python3 setup_offline.py'), ', then restart the server.'),
+    (status.map_problems || []).map((p) => h('div', { class: 'err' }, p)),
     h('div', { class: 'hint' }, 'Update the map any time by re-running the setup command. Map data © OpenStreetMap contributors (ODbL), tiles by Protomaps.')));
 
   out.push(
