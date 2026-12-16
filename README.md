@@ -181,6 +181,8 @@ tests/               node tests/coords.test.mjs && node tests/export.test.mjs
 
 ## Licences and credits
 
+- The code is under the [MIT License](LICENSE). This covers the app itself, not the map data or the
+  bundled third-party components listed below.
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available
   under the Open Database License (ODbL 1.0). Anyone redistributing the map file must keep this
   attribution and keep the map under the ODbL.
