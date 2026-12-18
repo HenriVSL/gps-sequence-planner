@@ -1,6 +1,6 @@
 // Export: Garmin-compatible GPX 1.1 and template-based text with regex post-processing.
 // Pure functions (no DOM) so they can be unit-tested in Node.
-import { formatLatLon, formatAxis, toUTM, toMGRS, toTM35, distance, bearing, latBand } from './coords.js';
+import { formatLatLon, formatAxis, dmsParts, toUTM, toMGRS, toTM35, distance, bearing, latBand } from './coords.js';
 
 export const GARMIN_SYMBOLS = [
   'Flag, Blue', 'Flag, Green', 'Flag, Red', 'Pin, Blue', 'Pin, Green', 'Pin, Red',
@@ -28,7 +28,7 @@ function csvQuote(s) {
 /**
  * Field reference for templates. {field} or {field:spec|spec}.
  * Specs: number -> decimals (floats) / zero-pad width (integers) / max length (text)
- *        upper, lower, csv, xml, json, coordinate format ids (dd, dd_h, ddm, dms, ddmmss, utm, mgrs, tm35),
+ *        upper, lower, csv, xml, json, coordinate format ids (dd, dd_h, ddm, dms, ddmmss, ddmmss_plain, utm, mgrs, tm35),
  *        and fmt.precision e.g. {coord:ddm.4}
  */
 export const WAYPOINT_FIELDS = [
@@ -37,7 +37,11 @@ export const WAYPOINT_FIELDS = [
   ['desc', 'Description'],
   ['sym', 'Garmin symbol'],
   ['lat', 'Latitude, decimal ({lat:5}; {lat:ddm}, {lat:dms}, {lat:dd_h}, {lat:ddmmss} → N614039)'],
-  ['lon', 'Longitude, decimal ({lon:5}; {lon:ddm} …, {lon:ddmmss} → E0242125)'],
+  ['lon', 'Longitude, decimal ({lon:5}; {lon:ddm} …, {lon:ddmmss} → E0242125, {lon:ddmmss_plain} → 0242125)'],
+  ['lat_h', 'Latitude hemisphere letter: N or S'],
+  ['lat_deg', 'Latitude degrees, 2 digits (61)'], ['lat_min', 'Latitude minutes, 2 digits (40)'], ['lat_sec', 'Latitude whole seconds, 2 digits (39)'],
+  ['lon_h', 'Longitude hemisphere letter: E or W'],
+  ['lon_deg', 'Longitude degrees, 3 digits (024; {lon_deg:2} would not shorten it)'], ['lon_min', 'Longitude minutes, 2 digits (21)'], ['lon_sec', 'Longitude whole seconds, 2 digits (25)'],
   ['coord', 'Coordinate in chosen format ({coord:mgrs}, {coord:ddm.4})'],
   ['utm_zone', 'UTM zone + band (35V)'], ['utm_e', 'UTM easting'], ['utm_n', 'UTM northing'],
   ['mgrs', 'MGRS'], ['tm35_n', 'ETRS-TM35FIN northing'], ['tm35_e', 'ETRS-TM35FIN easting'],
@@ -76,8 +80,8 @@ function applySpec(value, spec, kind) {
   return out;
 }
 
-const AXIS_FORMATS = new Set(['dd_h', 'ddm', 'dms', 'ddmmss']);
-const COORD_FORMATS = new Set(['dd', 'dd_h', 'ddm', 'dms', 'ddmmss', 'utm', 'mgrs', 'tm35']);
+const AXIS_FORMATS = new Set(['dd_h', 'ddm', 'dms', 'ddmmss', 'ddmmss_plain']);
+const COORD_FORMATS = new Set(['dd', 'dd_h', 'ddm', 'dms', 'ddmmss', 'ddmmss_plain', 'utm', 'mgrs', 'tm35']);
 
 function splitFmt(spec) {
   // "ddm.4|upper" -> {fmt:'ddm', prec:4, rest:'upper'}
@@ -116,6 +120,13 @@ export function waypointField(wp, key, spec, opts) {
     case 'tm35_n': return applySpec(Math.round(toTM35(wp.lat, wp.lon).N), spec, 'int');
     case 'tm35_e': return applySpec(Math.round(toTM35(wp.lat, wp.lon).E), spec, 'int');
     case 'band': return latBand(wp.lat);
+    case 'lat_h': case 'lat_deg': case 'lat_min': case 'lat_sec':
+    case 'lon_h': case 'lon_deg': case 'lon_min': case 'lon_sec': {
+      // Same rounding as the packed format, so the parts always agree with {coord:ddmmss}.
+      const [axis, part] = key.split('_');
+      const p = dmsParts(axis === 'lat' ? wp.lat : wp.lon, axis);
+      return applySpec(p[part === 'h' ? 'h' : part], spec, 'text');
+    }
     default: return undefined;
   }
 }
@@ -185,7 +196,9 @@ export const WP_TEXT_PRESETS = {
   'Garmin style (N60° 10.191\')': { ...DEFAULT_WP_TEXT, template: '{num:03} {name} {coord:ddm}' },
   'ETRS-TM35FIN': { ...DEFAULT_WP_TEXT, header: 'num\\tname\\tN\\tE\\n', template: '{num}\\t{name}\\t{tm35_n}\\t{tm35_e}' },
   'MGRS': { ...DEFAULT_WP_TEXT, template: '{num} {name}: {mgrs}' },
-  'Packed DDMMSS DDDMMSS': { ...DEFAULT_WP_TEXT, template: '{num}\\t{name}\\t{coord:ddmmss}' },
+  'Packed NDDMMSS EDDDMMSS': { ...DEFAULT_WP_TEXT, template: '{num}\\t{name}\\t{coord:ddmmss}' },
+  'Packed DDMMSS DDDMMSS (digits only)': { ...DEFAULT_WP_TEXT, template: '{num}\\t{name}\\t{coord:ddmmss_plain}' },
+  'DMS parts in columns': { ...DEFAULT_WP_TEXT, header: 'num;name;lat_h;lat_deg;lat_min;lat_sec;lon_h;lon_deg;lon_min;lon_sec\\n', template: '{num};{name:csv};{lat_h};{lat_deg};{lat_min};{lat_sec};{lon_h};{lon_deg};{lon_min};{lon_sec}' },
   'JSON lines': { ...DEFAULT_WP_TEXT, template: '{{"num": {num}, "name": {name:json}, "lat": {lat:6}, "lon": {lon:6}}}' },
   'Markdown table': { ...DEFAULT_WP_TEXT, header: '| # | Name | Coordinate |\\n|---|---|---|\\n', template: '| {num} | {name} | {coord} |' },
 };

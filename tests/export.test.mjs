@@ -28,6 +28,21 @@ eq(X.waypointsText([wps[0]], { template: '{num:03}|{name:upper|4}|{lat:ddm}|{coo
 eq(X.waypointsText([wps[0]], { template: '{unknown} {lat:2}' }, app), '{unknown} 60.29', 'unknown left intact');
 eq(X.waypointsText([{ ...wps[0], lat: 61 + 40 / 60 + 39 / 3600, lon: 24 + 21 / 60 + 25 / 3600 }], { template: '{lat:ddmmss} {lon:ddmmss}|{coord:ddmmss}' }, app), 'N614039 E0242125|N614039 E0242125', 'packed template');
 eq(X.waypointsText([wps[0]], { coordFormat: 'ddmmss', template: '{coord}' }, app), 'N601735 E0243327', 'packed coordFormat');
+// separate parts
+const T = { ...wps[0], lat: 61 + 40 / 60 + 39 / 3600, lon: 24 + 21 / 60 + 25 / 3600 };
+eq(X.waypointsText([T], { template: '{lat_h}{lat_deg}{lat_min}{lat_sec} {lon_h}{lon_deg}{lon_min}{lon_sec}' }, app), 'N614039 E0242125', 'parts = packed');
+eq(X.waypointsText([T], { template: '{lat_deg}{lat_min}{lat_sec}{lat_h} {lon_deg}°{lon_min}\'{lon_sec}"{lon_h:lower}' }, app), '614039N 024°21\'25"e', 'parts any order');
+eq(X.waypointsText([T], { template: '{coord:ddmmss_plain}|{lat:ddmmss_plain}' }, app), '614039 0242125|614039', 'plain format in template');
+eq(X.waypointsText([T], { template: '{coord:ddmmss}', rules: [{ find: '([NS])(\\d\\d)(\\d\\d)(\\d\\d) ([EW])(\\d{3})(\\d\\d)(\\d\\d)', replace: '$2-$3-$4$1 / $6-$7-$8$5', flags: 'g' }] }, app), '61-40-39N / 024-21-25E', 'regex rearranges packed parts');
+const cols = X.waypointsText([T], X.WP_TEXT_PRESETS['DMS parts in columns'], app);
+eq(cols.split('\n')[1], '1;Parking;N;61;40;39;E;024;21;25', 'columns preset');
+// round trip: columns export -> regex import by parts
+const back = I.parseTextRegex(cols, '^(?<num>\\d+);(?<name>[^;]*);(?<lat_h>[NS]);(?<lat_deg>\\d+);(?<lat_min>\\d+);(?<lat_sec>[\\d.,]+);(?<lon_h>[EW]);(?<lon_deg>\\d+);(?<lon_min>\\d+);(?<lon_sec>[\\d.,]+)\\s*$', 'gm');
+ok(back.length === 1 && back[0].num === 1 && back[0].name === 'Parking' && Math.abs(back[0].lat - T.lat) < 1e-9 && Math.abs(back[0].lon - T.lon) < 1e-9, 'parts import round trip ' + JSON.stringify(back));
+const sw = I.parseTextRegex('S 33 51 24.5 W 151 12 55', '(?<lat_h>[NS])\\s*(?<lat_deg>\\d+)\\s+(?<lat_min>\\d+)\\s+(?<lat_sec>[\\d.]+)\\s+(?<lon_h>[EW])\\s*(?<lon_deg>\\d+)\\s+(?<lon_min>\\d+)\\s+(?<lon_sec>[\\d.]+)', 'gm');
+ok(sw[0] && sw[0].lat < -33.856 && sw[0].lon < -151.21, 'parts import S/W ' + JSON.stringify(sw));
+const bad = I.parseTextRegex('N 61 75 00 E 024 00 00', '(?<lat_h>[NS])\\s*(?<lat_deg>\\d+)\\s+(?<lat_min>\\d+)\\s+(?<lat_sec>\\d+)\\s+(?<lon_h>[EW])\\s*(?<lon_deg>\\d+)\\s+(?<lon_min>\\d+)\\s+(?<lon_sec>\\d+)', 'gm');
+ok(bad[0] && bad[0].error, 'parts import rejects 75 minutes');
 // filter + regex rules
 eq(X.waypointsText(wps, { template: '{name}', filter: '^(1|7)$' }, app), 'Parking\nHut & fire', 'filter by number');
 eq(X.waypointsText(wps, { template: '{lat:4};{lon:4}', rules: [{ find: '(\\d)\\.(\\d)', replace: '$1,$2', flags: 'g' }] }, app).split('\n')[0], '60,2931;24,5574', 'regex rule decimal comma');

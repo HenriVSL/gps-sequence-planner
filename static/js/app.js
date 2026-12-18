@@ -956,6 +956,8 @@ function panelImport() {
     'lat,lon,name': '^\\s*(?<lat>-?\\d+\\.\\d+)\\s*,\\s*(?<lon>-?\\d+\\.\\d+)\\s*,\\s*(?<name>.*)$',
     'Garmin N60 10.191 E24 56.303 name': '(?<coord>[NS]\\s*\\d+°?\\s*[\\d.]+\'?\\s*[EW]\\s*\\d+°?\\s*[\\d.]+\'?)\\s*(?<name>.*)$',
     'TM35FIN: name N E': '^(?<name>.+?)\\s+(?<coord>\\d{7}\\s+\\d{6})\\s*$',
+    'Packed parts: N614039 E0242125 name': '(?<lat_h>[NS])(?<lat_deg>\\d{2})(?<lat_min>\\d{2})(?<lat_sec>\\d{2})\\s*(?<lon_h>[EW])(?<lon_deg>\\d{3})(?<lon_min>\\d{2})(?<lon_sec>\\d{2})\\s*(?<name>.*)$',
+    'DMS parts in columns (num;name;N;61;40;39;E;024;21;25)': '^(?<num>\\d+);(?<name>[^;]*);(?<lat_h>[NS]);(?<lat_deg>\\d+);(?<lat_min>\\d+);(?<lat_sec>[\\d.,]+);(?<lon_h>[EW]);(?<lon_deg>\\d+);(?<lon_min>\\d+);(?<lon_sec>[\\d.,]+)\\s*$',
     'Any decimal pair anywhere': '(?<lat>-?\\d{1,2}\\.\\d{3,})[,;\\s]+(?<lon>-?\\d{1,3}\\.\\d{3,})',
   };
 
@@ -966,7 +968,7 @@ function panelImport() {
       seg([['auto', 'Auto-detect'], ['regex', 'Regex']], im.mode, (v) => { im.mode = v; renderPanel(); })));
   if (im.mode === 'regex') {
     out.push(
-      h('label', { class: 'f' }, 'Regex with named groups: (?<coord>…) or (?<lat>…) + (?<lon>…); optional (?<name>…) (?<num>…) (?<desc>…) (?<sym>…)',
+      h('label', { class: 'f' }, 'Regex with named groups: (?<coord>…), or (?<lat>…) + (?<lon>…), or the parts (?<lat_h>…) (?<lat_deg>…) (?<lat_min>…) (?<lat_sec>…) and the same for lon_; optional (?<name>…) (?<num>…) (?<desc>…) (?<sym>…)',
         h('input', { type: 'text', class: 'mono', value: im.regex, 'data-key': 'impregex', spellcheck: 'false', oninput: (e) => { im.regex = e.target.value; refresh(); } })),
       h('div', { class: 'row' },
         h('span', { class: 'small muted' }, 'Flags'), h('input', { type: 'text', value: im.flags, style: { width: '60px' }, 'data-key': 'impflags', oninput: (e) => { im.flags = e.target.value; refresh(); } }),

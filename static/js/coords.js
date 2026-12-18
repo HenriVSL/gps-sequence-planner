@@ -1,7 +1,7 @@
 // Coordinate formatting, parsing and grid conversions.
 // Pure functions, no DOM: usable from the browser and from Node tests.
 //
-// Formats: dd, dd_h, ddm, dms, ddmmss, utm, mgrs, tm35 (ETRS-TM35FIN)
+// Formats: dd, dd_h, ddm, dms, ddmmss, ddmmss_plain, utm, mgrs, tm35 (ETRS-TM35FIN)
 
 const D2R = Math.PI / 180;
 const R2D = 180 / Math.PI;
@@ -16,13 +16,14 @@ export const FORMATS = [
   { id: 'dd_h', label: 'Decimal degrees with N/E (N60.16986° E24.93838°)' },
   { id: 'ddm', label: "Degrees, decimal minutes (N60° 10.191' E24° 56.303')" },
   { id: 'dms', label: 'Degrees, minutes, seconds (N60° 10\' 11.5" E24° 56\' 18.2")' },
-  { id: 'ddmmss', label: 'Packed DDMMSS DDDMMSS (N614039 E0242125)' },
+  { id: 'ddmmss', label: 'Packed NDDMMSS EDDDMMSS (N614039 E0242125)' },
+  { id: 'ddmmss_plain', label: 'Packed DDMMSS DDDMMSS, digits only (614039 0242125)' },
   { id: 'utm', label: 'UTM (35V 385123 6672345)' },
   { id: 'mgrs', label: 'MGRS (35VLG 85123 72345)' },
   { id: 'tm35', label: 'ETRS-TM35FIN (N 6672345 E 385123)' },
 ];
 
-export const DEFAULT_PRECISION = { dd: 6, dd_h: 6, ddm: 3, dms: 1, ddmmss: 0, utm: 0, mgrs: 5, tm35: 0 };
+export const DEFAULT_PRECISION = { dd: 6, dd_h: 6, ddm: 3, dms: 1, ddmmss: 0, ddmmss_plain: 0, utm: 0, mgrs: 5, tm35: 0 };
 
 // ---------------------------------------------------------------- Transverse Mercator
 // Krüger series (Karney 2011), 3rd order in n: sub-millimetre within UTM zones.
@@ -180,12 +181,26 @@ function pad2(s) {
   return i.padStart(2, '0') + (f !== undefined ? '.' + f : '');
 }
 
-// Packed DDMMSS / DDDMMSS: hemisphere letter + zero-padded digits, no symbols.
-// 61° 40' 39" N -> N614039, 024° 21' 25" E -> E0242125. precision > 0 adds decimals to the seconds.
-function packedAxis(value, axis, prec) {
+/**
+ * Degrees / minutes / seconds of one axis as zero-padded strings, rounded to whole seconds
+ * (or `prec` decimals) with carry: {h: 'N', deg: '61', min: '40', sec: '39'} for latitude,
+ * {h: 'E', deg: '024', min: '21', sec: '25'} for longitude (3-digit degrees).
+ */
+export function dmsParts(value, axis, prec = 0) {
   const a = splitAngle(value, 3, prec);
-  const hemi = axis === 'lat' ? (value < 0 ? 'S' : 'N') : (value < 0 ? 'W' : 'E');
-  return hemi + a[0].padStart(axis === 'lat' ? 2 : 3, '0') + a[1].padStart(2, '0') + pad2(a[2]);
+  return {
+    h: axis === 'lat' ? (value < 0 ? 'S' : 'N') : (value < 0 ? 'W' : 'E'),
+    deg: a[0].padStart(axis === 'lat' ? 2 : 3, '0'),
+    min: a[1].padStart(2, '0'),
+    sec: pad2(a[2]),
+  };
+}
+
+// Packed DDMMSS / DDDMMSS. With letters: N614039 E0242125. Digits only: 614039 0242125,
+// south / west then get a leading minus sign. precision > 0 adds decimals to the seconds.
+function packedAxis(value, axis, prec, letters = true) {
+  const p = dmsParts(value, axis, prec);
+  return (letters ? p.h : value < 0 ? '-' : '') + p.deg + p.min + p.sec;
 }
 
 export function formatLatLon(lat, lon, fmt = 'dd', opts = {}) {
@@ -207,6 +222,8 @@ export function formatLatLon(lat, lon, fmt = 'dd', opts = {}) {
     }
     case 'ddmmss':
       return `${packedAxis(lat, 'lat', prec)} ${packedAxis(lon, 'lon', prec)}`;
+    case 'ddmmss_plain':
+      return `${packedAxis(lat, 'lat', prec, false)} ${packedAxis(lon, 'lon', prec, false)}`;
     case 'utm': {
       const u = toUTM(lat, lon, opts.utmZone);
       return `${u.zone}${u.band} ${u.E.toFixed(prec)} ${u.N.toFixed(prec)}`;
@@ -231,6 +248,7 @@ export function formatAxis(value, axis, fmt, precision) {
     case 'ddm': { const a = splitAngle(value, 2, prec); return `${h}${a[0]}° ${pad2(a[1])}'`; }
     case 'dms': { const a = splitAngle(value, 3, prec); return `${h}${a[0]}° ${pad2(a[1])}' ${pad2(a[2])}"`; }
     case 'ddmmss': return packedAxis(value, axis, prec);
+    case 'ddmmss_plain': return packedAxis(value, axis, prec, false);
     default: return value.toFixed(prec);
   }
 }

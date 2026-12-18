@@ -61,8 +61,21 @@ export function parseTextAuto(text) {
   return out;
 }
 
+// One axis from separate named groups: lat_h / lat_deg / lat_min / lat_sec (same names as the
+// export template fields). Minutes and seconds may be missing or decimal; decimal commas are OK.
+function axisFromParts(g, axis) {
+  const num = (k) => (g[`${axis}_${k}`] === undefined || g[`${axis}_${k}`] === '' ? 0 : parseFloat(g[`${axis}_${k}`].replace(',', '.')));
+  const d = num('deg'), m = num('min'), s = num('sec');
+  if (![d, m, s].every(Number.isFinite) || m >= 60 || s >= 60) return NaN;
+  const h = (g[`${axis}_h`] || '').trim().toUpperCase();
+  const neg = h === 'S' || h === 'W' || String(g[`${axis}_deg`]).trim().startsWith('-');
+  const v = Math.abs(d) + m / 60 + s / 3600;
+  return neg ? -v : v;
+}
+
 /**
- * Regex mode. Named groups: lat + lon, or coord; optional name, num, desc, sym.
+ * Regex mode. Named groups: lat + lon, or coord, or the parts lat_h lat_deg lat_min lat_sec
+ * lon_h lon_deg lon_min lon_sec; optional name, num, desc, sym.
  * Example: ^(?<num>\d+)\s+(?<name>.+?)\s+(?<lat>[\d.]+)\s+(?<lon>[\d.]+)$
  */
 export function parseTextRegex(text, pattern, flags = 'gm') {
@@ -76,6 +89,10 @@ export function parseTextRegex(text, pattern, flags = 'gm') {
     const line = String(text).slice(0, m.index).split('\n').length;
     let p = null;
     if (g.coord !== undefined) p = parseCoordinate(g.coord);
+    else if (g.lat_deg !== undefined && g.lon_deg !== undefined) {
+      const lat = axisFromParts(g, 'lat'), lon = axisFromParts(g, 'lon');
+      p = Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon, format: 'dms' } : null;
+    }
     else if (g.lat !== undefined && g.lon !== undefined) p = parseCoordinate(`${g.lat} ; ${g.lon}`);
     else if (m.length >= 3 && !m.groups) p = parseCoordinate(`${m[1]} ; ${m[2]}`);
     if (!p || p.error) {

@@ -21,9 +21,9 @@ for (let lat = 59.5; lat <= 70.2; lat += 0.7) for (let lon = 19; lon <= 31.6; lo
   ok(near(v.lat, lat, 1e-8) && near(v.lon, lon, 1e-8), `UTM roundtrip ${lat},${lon}`);
   const m = C.fromMGRS(C.toMGRS(lat, lon, 5, false));
   ok(m && C.distance(m.lat, m.lon, lat, lon) < 1.5, `MGRS roundtrip ${lat},${lon} ${C.toMGRS(lat, lon)}`);
-  for (const f of ['dd', 'dd_h', 'ddm', 'dms', 'ddmmss', 'utm', 'mgrs', 'tm35']) {
+  for (const f of ['dd', 'dd_h', 'ddm', 'dms', 'ddmmss', 'ddmmss_plain', 'utm', 'mgrs', 'tm35']) {
     const s = C.formatLatLon(lat, lon, f), p = C.parseCoordinate(s);
-    ok(p && !p.error && C.distance(p.lat, p.lon, lat, lon) < (f === 'ddmmss' ? 25 : 2), `parse(format ${f}) ${s} -> ${JSON.stringify(p)}`);
+    ok(p && !p.error && C.distance(p.lat, p.lon, lat, lon) < (f.startsWith('ddmmss') ? 25 : 2), `parse(format ${f}) ${s} -> ${JSON.stringify(p)}`);
   }
 }
 // Southern / western hemisphere round trips
@@ -59,6 +59,11 @@ ok(C.formatLatLon(...EX, 'ddmmss', { precision: 1 }) === 'N614039.0 E0242125.0',
 ok(C.formatLatLon(5.0001, 4.0001, 'ddmmss') === 'N050000 E0040000', 'packed zero padding: ' + C.formatLatLon(5.0001, 4.0001, 'ddmmss'));
 ok(C.formatLatLon(-33.8568, -151.2153, 'ddmmss') === 'S335124 W1511255', 'packed S/W: ' + C.formatLatLon(-33.8568, -151.2153, 'ddmmss'));
 ok(C.formatLatLon(59.99999, 24, 'ddmmss') === 'N600000 E0240000', 'packed carry');
+ok(C.formatLatLon(...EX, 'ddmmss_plain') === '614039 0242125', 'plain packed: ' + C.formatLatLon(...EX, 'ddmmss_plain'));
+ok(C.formatLatLon(-33.8568, -151.2153, 'ddmmss_plain') === '-335124 -1511255', 'plain packed S/W');
+ok(JSON.stringify(C.dmsParts(EX[0], 'lat')) === '{"h":"N","deg":"61","min":"40","sec":"39"}', 'dmsParts lat ' + JSON.stringify(C.dmsParts(EX[0], 'lat')));
+ok(JSON.stringify(C.dmsParts(EX[1], 'lon')) === '{"h":"E","deg":"024","min":"21","sec":"25"}', 'dmsParts lon');
+ok(JSON.stringify(C.dmsParts(59.99999, 'lat')) === '{"h":"N","deg":"60","min":"00","sec":"00"}', 'dmsParts carry');
 ok(C.formatAxis(EX[0], 'lat', 'ddmmss') === 'N614039' && C.formatAxis(EX[1], 'lon', 'ddmmss') === 'E0242125', 'packed axis');
 for (const s of ['614039 0242125', '614039, 0242125', '614039N 0242125E', 'N614039 E0242125', 'N 614039 E 0242125', 'N614039E0242125', '6140390242125', '614039.0 0242125.0']) {
   const p = C.parseCoordinate(s); ok(p && p.format === 'ddmmss' && Math.abs(p.lat - EX[0]) < 1e-9 && Math.abs(p.lon - EX[1]) < 1e-9, `packed parse "${s}" -> ${JSON.stringify(p)}`);
