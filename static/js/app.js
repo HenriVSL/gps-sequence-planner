@@ -405,7 +405,7 @@ function filteredWaypoints() {
 function panelWaypoints() {
   const addCoord = h('input', { type: 'text', class: 'grow mono', placeholder: 'Coordinate in any format', 'data-key': 'addcoord', spellcheck: 'false' });
   const addName = h('input', { type: 'text', placeholder: 'Name (optional)', style: { width: '120px' }, 'data-key': 'addname' });
-  const fb = h('div', { class: 'hint' }, 'Formats: 60.1699 24.9384 · N60° 10.191\' E24° 56.303\' · 60°10\'11"N 24°56\'18"E · 601012 0245618 (DDMMSS DDDMMSS) · 35V 385610 6672114 · 35VLG 85609 72113 · N 6672114 E 385610 (ETRS-TM35FIN)');
+  const fb = h('div', { class: 'hint' }, 'Formats: 60.1699 24.9384 · N60° 10.191\' E24° 56.303\' · 60°10\'11"N 24°56\'18"E · N601012 E0245618 (DDMMSS DDDMMSS) · 35V 385610 6672114 · 35VLG 85609 72113 · N 6672114 E 385610 (ETRS-TM35FIN)');
   const doAdd = () => {
     const p = parseCoordinate(addCoord.value);
     if (!p || p.error) { addCoord.classList.add('invalid'); fb.className = 'err'; fb.textContent = p?.error || 'Could not parse coordinate'; return; }

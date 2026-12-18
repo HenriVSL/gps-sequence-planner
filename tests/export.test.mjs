@@ -26,8 +26,8 @@ eq(csv[2], '2,"Lake ""shore""",60.300833,24.568667,', 'csv quote escaping');
 // spec chains / zero pad / formats
 eq(X.waypointsText([wps[0]], { template: '{num:03}|{name:upper|4}|{lat:ddm}|{coord:mgrs}|{coord:ddm.1}|{{x}}' }, app), "001|PARK|N60° 17.586'|35VLG 64985 86554|N60° 17.6' E24° 33.4'|{x}", 'specs');
 eq(X.waypointsText([wps[0]], { template: '{unknown} {lat:2}' }, app), '{unknown} 60.29', 'unknown left intact');
-eq(X.waypointsText([{ ...wps[0], lat: 61 + 40 / 60 + 39 / 3600, lon: 24 + 21 / 60 + 25 / 3600 }], { template: '{lat:ddmmss} {lon:ddmmss}|{coord:ddmmss}' }, app), '614039 0242125|614039 0242125', 'packed template');
-eq(X.waypointsText([wps[0]], { coordFormat: 'ddmmss', template: '{coord}' }, app), '601735 0243327', 'packed coordFormat');
+eq(X.waypointsText([{ ...wps[0], lat: 61 + 40 / 60 + 39 / 3600, lon: 24 + 21 / 60 + 25 / 3600 }], { template: '{lat:ddmmss} {lon:ddmmss}|{coord:ddmmss}' }, app), 'N614039 E0242125|N614039 E0242125', 'packed template');
+eq(X.waypointsText([wps[0]], { coordFormat: 'ddmmss', template: '{coord}' }, app), 'N601735 E0243327', 'packed coordFormat');
 // filter + regex rules
 eq(X.waypointsText(wps, { template: '{name}', filter: '^(1|7)$' }, app), 'Parking\nHut & fire', 'filter by number');
 eq(X.waypointsText(wps, { template: '{lat:4};{lon:4}', rules: [{ find: '(\\d)\\.(\\d)', replace: '$1,$2', flags: 'g' }] }, app).split('\n')[0], '60,2931;24,5574', 'regex rule decimal comma');

@@ -52,18 +52,18 @@ ok(C.parseCoordinate('3385000 6675000')?.error, 'KKJ detection');
 // carry in rounding: 59.99999999 -> 60° 00.000'
 ok(C.formatLatLon(59.9999999, 24, 'ddm') === "N60° 00.000' E24° 00.000'", 'ddm carry: ' + C.formatLatLon(59.9999999, 24, 'ddm'));
 ok(C.formatLatLon(59.9999999, 24, 'dms') === `N60° 00' 00.0" E24° 00' 00.0"`, 'dms carry');
-// Packed DDMMSS DDDMMSS (user's example: 61° 40' 39" N, 024° 21' 25" E -> 614039 0242125)
+// Packed DDMMSS DDDMMSS (user's example: 61° 40' 39" N, 024° 21' 25" E -> N614039 E0242125)
 const EX = [61 + 40 / 60 + 39 / 3600, 24 + 21 / 60 + 25 / 3600];
-ok(C.formatLatLon(...EX, 'ddmmss') === '614039 0242125', 'packed format: ' + C.formatLatLon(...EX, 'ddmmss'));
-ok(C.formatLatLon(...EX, 'ddmmss', { precision: 1 }) === '614039.0 0242125.0', 'packed with decimals');
-ok(C.formatLatLon(5.0001, 4.0001, 'ddmmss') === '050000 0040000', 'packed zero padding: ' + C.formatLatLon(5.0001, 4.0001, 'ddmmss'));
-ok(C.formatLatLon(-33.8568, -151.2153, 'ddmmss') === '-335124 -1511255', 'packed S/W: ' + C.formatLatLon(-33.8568, -151.2153, 'ddmmss'));
-ok(C.formatLatLon(59.99999, 24, 'ddmmss') === '600000 0240000', 'packed carry');
-ok(C.formatAxis(EX[0], 'lat', 'ddmmss') === '614039' && C.formatAxis(EX[1], 'lon', 'ddmmss') === '0242125', 'packed axis');
-for (const s of ['614039 0242125', '614039, 0242125', '614039N 0242125E', 'N614039 E0242125', '6140390242125', '614039.0 0242125.0']) {
+ok(C.formatLatLon(...EX, 'ddmmss') === 'N614039 E0242125', 'packed format: ' + C.formatLatLon(...EX, 'ddmmss'));
+ok(C.formatLatLon(...EX, 'ddmmss', { precision: 1 }) === 'N614039.0 E0242125.0', 'packed with decimals');
+ok(C.formatLatLon(5.0001, 4.0001, 'ddmmss') === 'N050000 E0040000', 'packed zero padding: ' + C.formatLatLon(5.0001, 4.0001, 'ddmmss'));
+ok(C.formatLatLon(-33.8568, -151.2153, 'ddmmss') === 'S335124 W1511255', 'packed S/W: ' + C.formatLatLon(-33.8568, -151.2153, 'ddmmss'));
+ok(C.formatLatLon(59.99999, 24, 'ddmmss') === 'N600000 E0240000', 'packed carry');
+ok(C.formatAxis(EX[0], 'lat', 'ddmmss') === 'N614039' && C.formatAxis(EX[1], 'lon', 'ddmmss') === 'E0242125', 'packed axis');
+for (const s of ['614039 0242125', '614039, 0242125', '614039N 0242125E', 'N614039 E0242125', 'N 614039 E 0242125', 'N614039E0242125', '6140390242125', '614039.0 0242125.0']) {
   const p = C.parseCoordinate(s); ok(p && p.format === 'ddmmss' && Math.abs(p.lat - EX[0]) < 1e-9 && Math.abs(p.lon - EX[1]) < 1e-9, `packed parse "${s}" -> ${JSON.stringify(p)}`);
 }
-{ const p = C.parseCoordinate('-335124 -1511255'); ok(p && p.lat < -33.85 && p.lon < -151.2, 'packed parse S/W'); }
+for (const s of ['-335124 -1511255', 'S335124 W1511255']) { const p = C.parseCoordinate(s); ok(p && p.lat < -33.85 && p.lon < -151.2, 'packed parse S/W ' + s); }
 ok(!C.parseCoordinate('616039 0242125') || C.parseCoordinate('616039 0242125').format !== 'ddmmss', 'packed rejects 60+ minutes');
 { const p = C.parseCoordinate('385610 6672114'); ok(p && p.format === 'tm35', 'E-first TM35 not mistaken for packed: ' + JSON.stringify(p)); }
 console.log('Helsinki:', ['dd','ddm','dms','utm','mgrs','tm35'].map(f => C.formatLatLon(...H, f)).join(' | '));

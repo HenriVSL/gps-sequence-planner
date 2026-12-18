@@ -16,7 +16,7 @@ export const FORMATS = [
   { id: 'dd_h', label: 'Decimal degrees with N/E (N60.16986° E24.93838°)' },
   { id: 'ddm', label: "Degrees, decimal minutes (N60° 10.191' E24° 56.303')" },
   { id: 'dms', label: 'Degrees, minutes, seconds (N60° 10\' 11.5" E24° 56\' 18.2")' },
-  { id: 'ddmmss', label: 'Packed DDMMSS DDDMMSS (614039 0242125)' },
+  { id: 'ddmmss', label: 'Packed DDMMSS DDDMMSS (N614039 E0242125)' },
   { id: 'utm', label: 'UTM (35V 385123 6672345)' },
   { id: 'mgrs', label: 'MGRS (35VLG 85123 72345)' },
   { id: 'tm35', label: 'ETRS-TM35FIN (N 6672345 E 385123)' },
@@ -180,11 +180,12 @@ function pad2(s) {
   return i.padStart(2, '0') + (f !== undefined ? '.' + f : '');
 }
 
-// Packed DDMMSS / DDDMMSS: zero-padded, no symbols. 61° 40' 39" N -> 614039, 024° 21' 25" E -> 0242125.
-// South / west are written with a leading minus sign. precision > 0 adds decimals to the seconds.
-function packedAxis(value, degDigits, prec) {
+// Packed DDMMSS / DDDMMSS: hemisphere letter + zero-padded digits, no symbols.
+// 61° 40' 39" N -> N614039, 024° 21' 25" E -> E0242125. precision > 0 adds decimals to the seconds.
+function packedAxis(value, axis, prec) {
   const a = splitAngle(value, 3, prec);
-  return (value < 0 ? '-' : '') + a[0].padStart(degDigits, '0') + a[1].padStart(2, '0') + pad2(a[2]);
+  const hemi = axis === 'lat' ? (value < 0 ? 'S' : 'N') : (value < 0 ? 'W' : 'E');
+  return hemi + a[0].padStart(axis === 'lat' ? 2 : 3, '0') + a[1].padStart(2, '0') + pad2(a[2]);
 }
 
 export function formatLatLon(lat, lon, fmt = 'dd', opts = {}) {
@@ -205,7 +206,7 @@ export function formatLatLon(lat, lon, fmt = 'dd', opts = {}) {
       return `${NS}${a[0]}° ${pad2(a[1])}' ${pad2(a[2])}" ${EW}${b[0]}° ${pad2(b[1])}' ${pad2(b[2])}"`;
     }
     case 'ddmmss':
-      return `${packedAxis(lat, 2, prec)} ${packedAxis(lon, 3, prec)}`;
+      return `${packedAxis(lat, 'lat', prec)} ${packedAxis(lon, 'lon', prec)}`;
     case 'utm': {
       const u = toUTM(lat, lon, opts.utmZone);
       return `${u.zone}${u.band} ${u.E.toFixed(prec)} ${u.N.toFixed(prec)}`;
@@ -229,7 +230,7 @@ export function formatAxis(value, axis, fmt, precision) {
     case 'dd_h': return `${h}${Math.abs(value).toFixed(prec)}°`;
     case 'ddm': { const a = splitAngle(value, 2, prec); return `${h}${a[0]}° ${pad2(a[1])}'`; }
     case 'dms': { const a = splitAngle(value, 3, prec); return `${h}${a[0]}° ${pad2(a[1])}' ${pad2(a[2])}"`; }
-    case 'ddmmss': return packedAxis(value, axis === 'lat' ? 2 : 3, prec);
+    case 'ddmmss': return packedAxis(value, axis, prec);
     default: return value.toFixed(prec);
   }
 }
@@ -267,7 +268,7 @@ function parseGrid(s) {
     const r = fromTM35(N, E);
     if (validLatLon(r.lat, r.lon)) return { ...r, format: 'tm35' };
   }
-  // Packed DDMMSS DDDMMSS: exactly 6 + 7 digits, optional sign / hemisphere letters, e.g. 614039 0242125
+  // Packed DDMMSS DDDMMSS: exactly 6 + 7 digits, optional hemisphere letters or sign, e.g. N614039 E0242125 or 614039 0242125
   const pk = s.match(/^([NS])?\s*([-+]?)(\d{6})(\.\d+)?\s*([NS])?\s*[,;/]?\s*([EW])?\s*([-+]?)(\d{7})(\.\d+)?\s*([EW])?$/);
   if (pk) {
     const val = (digits, frac, dd) => {

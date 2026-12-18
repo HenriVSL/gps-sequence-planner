@@ -156,7 +156,7 @@ are only cached as you view them, because their usage policies forbid bulk downl
 | dd_h | `N60.169860° E24.938379°` |
 | ddm | `N60° 10.192' E24° 56.303'` (Garmin default) |
 | dms | `N60° 10' 11.5" E24° 56' 18.2"` |
-| ddmmss | `601012 0245618`: packed DDMMSS (lat) and DDDMMSS (lon), zero-padded; S/W as a leading `-` |
+| ddmmss | `N601012 E0245618`: packed DDMMSS (lat) and DDDMMSS (lon), zero-padded, hemisphere letter first (N/S, E/W). Input also accepts it without letters (`601012 0245618`) |
 | utm | `35V 385610 6672114` |
 | mgrs | `35VLG 85609 72113` |
 | tm35 | `N 6672114 E 385610`: ETRS-TM35FIN, the Finnish national grid |
@@ -189,7 +189,7 @@ Sequences add `{seq_name}`, `{seq_index}`, `{seq_count}`, `{length_km}`, `{items
 `{ref}`, `{n}`, `{leg_km}`, `{leg_m}`, `{bearing}`, `{cum_km}`.
 
 Modifiers: `{num:03}` → `007`, `{lat:5}` → 5 decimals, `{lat:ddm}`, `{coord:mgrs}`,
-`{coord:ddm.4}`, `{lat:ddmmss}` → `614039`, `{lon:ddmmss}` → `0242125`, `{name:upper|14}`, `{name:csv}` / `xml` / `json`. `\n` and `\t` work in every field.
+`{coord:ddm.4}`, `{lat:ddmmss}` → `N614039`, `{lon:ddmmss}` → `E0242125`, `{name:upper|14}`, `{name:csv}` / `xml` / `json`. `\n` and `\t` work in every field.
 
 **Regex rules** (find, replace, flags) run in order on the finished text, e.g. `(\d)\.(\d)` → `$1,$2`
 for decimal commas. A **filter regex** limits which waypoints are exported. Presets are included
